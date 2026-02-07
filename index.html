@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Theorem of Us</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Playfair+Display:ital,wght@0,400;1,400&family=Montserrat:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a010d;
+            --gold: #ffd700;
+            --glass: rgba(255, 255, 255, 0.08);
+            --border: rgba(255, 215, 0, 0.3);
+            --text-glow: 0 0 10px rgba(255, 215, 0, 0.5);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg);
+            color: #eee;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden;
+            height: 100vh; width: 100vw;
+        }
+
+        /* --- CANVAS --- */
+        #main-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; pointer-events: none;
+        }
+
+        /* --- SCENES --- */
+        .scene {
+            position: absolute; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 1.2s ease;
+            z-index: 10;
+        }
+        .active { opacity: 1; pointer-events: all; }
+
+        /* --- TYPOGRAPHY --- */
+        h1, h2 { font-family: 'Cinzel', serif; color: var(--gold); text-shadow: var(--text-glow); text-align: center; }
+        p { font-family: 'Playfair Display', serif; line-height: 1.6; margin-bottom: 15px; }
+        .sub { font-size: 0.8rem; opacity: 0.7; font-style: italic; }
+
+        /* --- BUTTONS & INPUTS --- */
+        button {
+            background: transparent; border: 1px solid var(--gold);
+            color: var(--gold); padding: 12px 30px;
+            font-family: 'Cinzel', serif; cursor: pointer;
+            transition: 0.3s; margin-top: 20px;
+            background: rgba(0,0,0,0.5);
+        }
+        button:hover { background: var(--gold); color: #000; box-shadow: 0 0 20px var(--gold); }
+        
+        input {
+            background: rgba(255,255,255,0.1); border: 1px solid #555;
+            padding: 10px; color: white; width: 200px; text-align: center;
+            font-family: 'Cinzel', serif; margin-top: 10px;
+        }
+
+        /* --- SCENE 1: INTRO --- */
+        .rose-btn {
+            font-size: 4rem; cursor: pointer; animation: pulse 3s infinite;
+            filter: drop-shadow(0 0 20px rgba(255, 59, 59, 0.5));
+            transition: transform 1s;
+        }
+        .rose-btn:hover { transform: scale(1.1); }
+        @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.05); filter: drop-shadow(0 0 30px rgba(255, 59, 59, 0.8));} }
+
+        /* --- SCENE 2: THE TREE --- */
+        .tree-container {
+            position: relative; height: 70vh; display: flex; flex-direction: column;
+            align-items: center; justify-content: space-between;
+        }
+        .vine-line {
+            position: absolute; top: 0; bottom: 0; width: 2px;
+            background: linear-gradient(to bottom, var(--gold), transparent);
+            z-index: -1;
+        }
+        .node {
+            width: 50px; height: 50px; border-radius: 50%;
+            border: 2px solid #555; background: #0a010d;
+            display: flex; justify-content: center; align-items: center;
+            font-family: 'Cinzel', serif; font-weight: bold;
+            cursor: pointer; transition: 0.5s; color: #555;
+        }
+        .node.locked { pointer-events: none; }
+        .node.active-node { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 15px var(--gold); animation: glow 2s infinite; }
+        .node.solved { border-color: var(--gold); background: var(--gold); color: #000; }
+        @keyframes glow { 0%,100%{box-shadow: 0 0 10px var(--gold);} 50%{box-shadow: 0 0 25px var(--gold);} }
+
+        /* --- SCENE 3: CHAMBER --- */
+        .chamber-box {
+            width: 90%; max-width: 600px;
+            background: rgba(10, 1, 13, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            padding: 30px;
+            border-radius: 10px;
+            position: relative;
+            max-height: 80vh;
+            overflow-y: auto;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+        .chamber-content h2 { font-size: 1.5rem; margin-bottom: 10px; }
+        .visual-area { height: 150px; width: 100%; border: 1px dashed #333; margin: 15px 0; display:flex; justify-content:center; align-items:center; position:relative; overflow:hidden;}
+        
+        .slider-container { width: 80%; margin: 10px auto; }
+        input[type=range] { width: 100%; accent-color: var(--gold); }
+
+        /* --- LETTER --- */
+        .letter {
+            background: #fff; color: #14021A; padding: 40px;
+            max-width: 600px; font-family: 'Playfair Display', serif;
+            box-shadow: 0 0 60px rgba(255,255,255,0.2);
+            transform: translateY(20px); opacity: 0;
+            transition: 1s;
+        }
+        .letter.show { transform: translateY(0); opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="main-canvas"></canvas>
+
+    <div id="scene-intro" class="scene active">
+        <div class="rose-btn" onclick="startJourney()">🌹</div>
+        <p style="margin-top:20px; opacity:0; transition: opacity 1s;" id="intro-text">Touch the rose to awaken the story...</p>
+    </div>
+
+    <div id="scene-door" class="scene">
+        <h1>The Golden Gate</h1>
+        <div style="width: 200px; height: 300px; border: 2px solid var(--gold); border-radius: 100px 100px 0 0; display:flex; justify-content:center; align-items:center; cursor:pointer; background:rgba(255,215,0,0.05); margin: 20px 0;" onclick="enterTree()">
+            <span style="color:var(--gold); font-family:'Cinzel';">ENTER</span>
+        </div>
+        <p class="sub">"Seven steps to my heart. Are you ready?"</p>
+    </div>
+
+    <div id="scene-tree" class="scene">
+        <h2 style="margin-bottom:30px">The Constellation of Us</h2>
+        <div class="tree-container">
+            <div class="vine-line"></div>
+            <div class="node active-node" id="n1" onclick="openChamber(1)">1</div>
+            <div class="node locked" id="n2" onclick="openChamber(2)">2</div>
+            <div class="node locked" id="n3" onclick="openChamber(3)">3</div>
+            <div class="node locked" id="n4" onclick="openChamber(4)">4</div>
+            <div class="node locked" id="n5" onclick="openChamber(5)">5</div>
+            <div class="node locked" id="n6" onclick="openChamber(6)">6</div>
+            <div class="node locked" id="n7" onclick="openChamber(7)">7</div>
+        </div>
+    </div>
+
+    <div id="scene-chamber" class="scene">
+        <div class="chamber-box">
+            <div class="chamber-content" id="chamber-content">
+                </div>
+            <button onclick="backToTree()" style="font-size:0.8rem; padding: 5px 15px; margin-top:10px;">Back to Constellation</button>
+        </div>
+    </div>
+
+    <div id="scene-final" class="scene">
+        <div class="letter" id="final-letter">
+            <p><strong>Mishtidoi,</strong></p>
+            <p>We began as two stars with the same errors, floating in a chaotic galaxy. From tiny integration moments to the resonance of May 28th, we proved that physics has nothing on us.</p>
+            <p>The math is solved. The Azeotrope is permanent. The sequence diverges to infinity.</p>
+            <p>Now, with the constellation complete, I ask you—not in proof, but in promise—will you keep being my constant?</p>
+            <br>
+            <p style="text-align:right">Happy Rose Day. Forever your babygirl,<br><strong>Aaluni. 🌹</strong></p>
+        </div>
+    </div>
+
+    <script>
+        /* --- CONFIGURATION --- */
+        const canvas = document.getElementById('main-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        let animationId;
+        let currentMode = 'dust'; // dust, stars, fireflies, heartbeat, bubbles, aura, sparks, infinity
+
+        /* --- RIDDLE DATA --- */
+        const riddles = [
+            {
+                id: 1, color: '#ff3b3b', title: "The Theorem of Intertwined Fates",
+                text: "In a world of lakhs of JEE aspirants... you two somehow made the same mistakes. Same +4, same -1. Euler would laugh, because his theorem says: 'If two numbers behave the same way in the empire of modulo, they return to the same point.'<br><br>We always loop back to each other.",
+                hint: "Answer: The shape of the star we follow. (Euler)",
+                pass: "euler",
+                mode: 'stars',
+                action: `<p class="sub">Type the mathematician's name to align the stars:</p><input id="ans-1" type="text"><button onclick="check(1)">Align</button>`
+            },
+            {
+                id: 2, color: '#ff9e42', title: "The Limit of All Our Almosts",
+                text: "Your story was never a straight line. It was built from little glances, little 'hi's', little screenshots. Tiny Δx moments. <br><br>Mathematicians say: 'The greatest areas are made of the smallest pieces.' That's us.",
+                hint: "Answer: The sum of tiny pieces. (Riemann)",
+                pass: "riemann",
+                mode: 'fireflies',
+                action: `<p class="sub">Drag the slider to sum the moments:</p><input type="range" min="0" max="100" value="0" oninput="if(this.value>90) check(2)">`
+            },
+            {
+                id: 3, color: '#ffd700', title: "The 28th May Resonance",
+                text: "Before 28th May, we were two oscillators at different frequencies. But that night—replies matched, emotions matched. <br><br>When a force hits the exact frequency of a system, everything amplifies. You resonated.",
+                hint: "Answer: When frequencies match. (Resonance)",
+                pass: "resonance",
+                mode: 'heartbeat',
+                action: `<p class="sub">Adjust frequency to sync our hearts:</p><input type="range" min="0" max="100" value="0" oninput="updateHeart(this.value)">`
+            },
+            {
+                id: 4, color: '#4287ff', title: "The Leozera Azeotrope",
+                text: "Mojitos in hand. Green apple fizz. That was the moment the universe mixed us in perfect ratio. <br><br>In chemistry, there's a mixture so perfect even boiling can't separate it. Just like us.",
+                hint: "Answer: The unseparable mixture. (Azeotrope)",
+                pass: "azeotrope",
+                mode: 'bubbles',
+                action: `<p class="sub">Stir the mixture to combine souls:</p><input type="range" min="0" max="100" value="0" oninput="if(this.value>90) check(4)">`
+            },
+            {
+                id: 5, color: '#c77dff', title: "The Hug That Reset Your Universe",
+                text: "He hugged you when your world was breaking. Your chaos-wave collided with his calm-wave. <br><br>Instead of canceling, they merged into something new. Constructive Interference.",
+                hint: "Answer: When waves add up. (Interference)",
+                pass: "interference",
+                mode: 'aura',
+                action: `<p class="sub">Bring the auras together:</p><input type="range" min="0" max="100" value="0" oninput="if(this.value>90) check(5)">`
+            },
+            {
+                id: 6, color: '#ff85a2', title: "Even Sick Days Couldn't Stop the Pull",
+                text: "Even when miles stretched thin, you felt the tug. In chemistry, even neutral atoms feel tiny attractions when electrons whisper. <br><br>The smallest force. The biggest meaning.",
+                hint: "Answer: The force between neutrals. (London)",
+                pass: "london",
+                mode: 'sparks',
+                action: `<button onclick="check(6)">Induce Dipole (Connect)</button>`
+            },
+            {
+                id: 7, color: '#ffffff', title: "The Infinity We Built",
+                text: "Who knew same mistakes in JEE would become matching lives? Your love isn't a sequence that settles. It grows. <br><br>A divergent, ever-increasing series whose limit is infinity.",
+                hint: "Answer: The symbol that never ends. (Infinity)",
+                pass: "infinity",
+                mode: 'infinity',
+                action: `<p class="sub">Scroll to the future:</p><button onclick="check(7)">Ascend to Forever</button>`
+            }
+        ];
+
+        let progress = 1;
+
+        /* --- SYSTEM CORE --- */
+        function resize() { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize);
+        resize();
+
+        function switchScene(id) {
+            document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        /* --- VISUAL EFFECTS ENGINE --- */
+        class Particle {
+            constructor(type) {
+                this.reset(type);
+            }
+            reset(type) {
+                this.type = type;
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 3;
+                this.speedX = (Math.random() - 0.5) * 1;
+                this.speedY = (Math.random() - 0.5) * 1;
+                this.life = 1;
+                
+                if(type === 'fireflies') {
+                    this.color = `rgba(255, 158, 66, ${Math.random()})`;
+                    this.tx = width/2 + (Math.random()-0.5)*300; // target heart
+                    this.ty = height/2 + (Math.random()-0.5)*300; 
+                } else if (type === 'bubbles') {
+                    this.speedY = -Math.random() * 2;
+                    this.color = Math.random() > 0.5 ? '#4287ff' : '#8aff8a'; // Blue/Green
+                } else {
+                    this.color = `rgba(255, 215, 0, ${Math.random()})`;
+                }
+            }
+            update() {
+                if(this.type === 'dust') {
+                    this.x += this.speedX; this.y += this.speedY;
+                    if(this.x > width) this.x=0; if(this.y > height) this.y=0;
+                }
+                else if(this.type === 'fireflies') {
+                    // Swarm to center
+                    this.x += (this.tx - this.x) * 0.05;
+                    this.y += (this.ty - this.y) * 0.05;
+                    this.x += (Math.random()-0.5)*2; // Jitter
+                }
+                else if(this.type === 'bubbles') {
+                    this.y += this.speedY;
+                    this.x += Math.sin(this.y * 0.05) * 2; // Spiral
+                    if(this.y < 0) this.y = height;
+                }
+                else if(this.type === 'infinity') {
+                    this.z = (this.z || Math.random() * 1000) - 5;
+                    if(this.z <= 0) this.z = 1000;
+                    const scale = 500 / this.z;
+                    this.sx = (this.x - width/2) * scale + width/2;
+                    this.sy = (this.y - height/2) * scale + height/2;
+                    this.ss = this.size * scale;
+                }
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                if(this.type === 'infinity') {
+                    ctx.arc(this.sx, this.sy, this.ss, 0, Math.PI*2);
+                } else {
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                }
+                ctx.fill();
+            }
+        }
+
+        function initParticles(n, type) {
+            particles = [];
+            for(let i=0; i<n; i++) particles.push(new Particle(type));
+        }
+
+        // SPECIFIC DRAWS
+        let heartPhase = 0;
+        function drawEffects() {
+            ctx.clearRect(0, 0, width, height);
+
+            if(currentMode === 'dust') {
+                particles.forEach(p => { p.update(); p.draw(); });
+            }
+            else if(currentMode === 'stars') {
+                // Euler Constellations
+                ctx.strokeStyle = 'rgba(255, 59, 59, 0.3)';
+                ctx.lineWidth = 1;
+                particles.forEach((p, i) => {
+                    p.update(); p.draw();
+                    particles.forEach((p2, j) => {
+                        const dx = p.x - p2.x; const dy = p.y - p2.y;
+                        if(Math.sqrt(dx*dx + dy*dy) < 100) {
+                            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+                        }
+                    });
+                });
+            }
+            else if(currentMode === 'fireflies') {
+                // Riemann Area
+                particles.forEach(p => { p.update(); p.draw(); });
+            }
+            else if(currentMode === 'heartbeat') {
+                // EKG
+                const t = Date.now() * 0.002;
+                ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3;
+                ctx.beginPath();
+                for(let x=0; x<width; x++) {
+                    // Sync math
+                    const sync = Math.min(1, Math.abs(50 - heartVal)/10); 
+                    const y = height/2 + Math.sin(x*0.02 + t)*20 * (heartVal/50) + (Math.random()-0.5)*5;
+                    ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            else if(currentMode === 'bubbles') {
+                // Azeotrope Spiral
+                particles.forEach(p => { p.update(); p.draw(); });
+            }
+            else if(currentMode === 'aura') {
+                // Interference
+                const t = Date.now() * 0.001;
+                const dist = 300 - (heartVal * 3); // using heartVal as slider input
+                const cx = width/2; const cy = height/2;
+                
+                // Aura 1
+                const g1 = ctx.createRadialGradient(cx - dist, cy, 10, cx - dist, cy, 200);
+                g1.addColorStop(0, 'rgba(200, 100, 255, 0.8)');
+                g1.addColorStop(1, 'rgba(200, 100, 255, 0)');
+                ctx.fillStyle = g1; ctx.fillRect(0,0,width,height);
+
+                // Aura 2
+                const g2 = ctx.createRadialGradient(cx + dist, cy, 10, cx + dist, cy, 200);
+                g2.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+                g2.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = g2; ctx.fillRect(0,0,width,height);
+                ctx.globalCompositeOperation = 'source-over';
+            }
+            else if(currentMode === 'sparks') {
+                // London Forces
+                const cx = width/2; const cy = height/2;
+                ctx.fillStyle = '#ff85a2';
+                ctx.shadowBlur = 20; ctx.shadowColor = '#ff85a2';
+                ctx.beginPath(); ctx.arc(cx - 100, cy, 20, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + 100, cy, 20, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+
+                if(Math.random() > 0.9) {
+                    ctx.strokeStyle = 'white'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(cx-80, cy); 
+                    ctx.lineTo(cx-40, cy + (Math.random()-0.5)*20);
+                    ctx.lineTo(cx+40, cy + (Math.random()-0.5)*20);
+                    ctx.lineTo(cx+80, cy);
+                    ctx.stroke();
+                }
+            }
+            else if(currentMode === 'infinity') {
+                particles.forEach(p => { p.update(); p.draw(); });
+            }
+
+            animationId = requestAnimationFrame(drawEffects);
+        }
+
+        /* --- LOGIC --- */
+        
+        function startJourney() {
+            document.getElementById('intro-text').style.opacity = 1;
+            setTimeout(() => {
+                switchScene('scene-door');
+            }, 1500);
+            initParticles(50, 'dust');
+            drawEffects();
+        }
+
+        function enterTree() {
+            switchScene('scene-tree');
+            // Gold Dust persists in background
+        }
+
+        function openChamber(n) {
+            if(n > progress) return;
+            const data = riddles[n-1];
+            currentMode = data.mode;
+            
+            // Build Chamber HTML
+            const html = `
+                <h2 style="color:${data.color}">${data.title}</h2>
+                <div class="visual-area" style="border-color:${data.color}">
+                    <span style="opacity:0.5; font-size:0.8rem">Animation Active</span>
+                </div>
+                <p>${data.text}</p>
+                <div style="margin-top:20px; border-top:1px solid #333; padding-top:10px;">
+                    ${data.action}
+                    <p style="font-size:0.7rem; color:${data.color}; margin-top:5px; cursor:pointer" onclick="alert('${data.hint}')">Need a whisper?</p>
+                </div>
+            `;
+            document.getElementById('chamber-content').innerHTML = html;
+            switchScene('scene-chamber');
+
+            // Set particles based on mode
+            if(currentMode === 'stars') initParticles(40, 'stars');
+            if(currentMode === 'fireflies') initParticles(100, 'fireflies');
+            if(currentMode === 'bubbles') initParticles(30, 'bubbles');
+            if(currentMode === 'infinity') initParticles(200, 'infinity');
+        }
+
+        function backToTree() {
+            currentMode = 'dust';
+            initParticles(50, 'dust');
+            switchScene('scene-tree');
+        }
+
+        let heartVal = 0;
+        function updateHeart(v) {
+            heartVal = v;
+            if(v > 90 && progress === 3) check(3);
+        }
+
+        function check(n) {
+            let correct = false;
+            if(n === 1) {
+                const ans = document.getElementById('ans-1').value.toLowerCase();
+                if(ans.includes('euler')) correct = true;
+            }
+            else { correct = true; } // For sliders/buttons, action implies success
+
+            if(correct) {
+                alert("The spell binds. Petal acquired.");
+                if(n === progress) {
+                    document.getElementById('n'+n).classList.add('solved');
+                    document.getElementById('n'+n).innerText = "🌹";
+                    progress++;
+                    if(progress <= 7) {
+                        document.getElementById('n'+progress).classList.remove('locked');
+                        document.getElementById('n'+progress).classList.add('active-node');
+                    } else {
+                        setTimeout(() => switchScene('scene-final'), 1000);
+                        setTimeout(() => document.getElementById('final-letter').classList.add('show'), 1500);
+                    }
+                }
+                backToTree();
+            } else {
+                alert("The stars are not yet aligned.");
+            }
+        }
+
+    </script>
+</body>
+</html>
+      
